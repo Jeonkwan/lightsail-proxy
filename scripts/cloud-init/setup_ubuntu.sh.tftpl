@@ -39,6 +39,20 @@ EOF
 chmod 644 /etc/systemd/journald.conf.d/zz-proxy-retention.conf
 systemctl restart systemd-journald
 
+# Enable and persist fq + tcp_bbr (overrides Ubuntu's 10-bufferbloat.conf fq_codel).
+mkdir -p /etc/modules-load.d /etc/sysctl.d
+cat <<'EOF' > /etc/modules-load.d/99-bbr.conf
+tcp_bbr
+EOF
+chmod 644 /etc/modules-load.d/99-bbr.conf
+cat <<'EOF' > /etc/sysctl.d/99-bbr.conf
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+EOF
+chmod 644 /etc/sysctl.d/99-bbr.conf
+modprobe tcp_bbr || true
+sysctl -p /etc/sysctl.d/99-bbr.conf
+
 # Disposable hosts receive updates through replacement, not background maintenance.
 mkdir -p /etc/apt/apt.conf.d
 cat <<'EOF' > /etc/apt/apt.conf.d/99-proxy-disposable

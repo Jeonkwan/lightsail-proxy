@@ -17,10 +17,12 @@ subprocess.run(["sh","-n"],input=source,text=True,check=True)
 for case in ('first','resume','resume_missing','failed'):
  with tempfile.TemporaryDirectory() as td:
   root=Path(td); cmd=root/'cmd';cmd.mkdir(); log=root/'commands'
-  for name in ('fallocate','chmod','mkswap','swapon','systemctl','update-grub','shutdown','apt-get','uname','snap'):
+  for name in ('fallocate','chmod','mkswap','swapon','systemctl','update-grub','shutdown','apt-get','uname','snap','modprobe','sysctl'):
    p=cmd/name;p.write_text('#!/bin/sh\nprintf "%s\\n" "'+name+' $*" >> "$TEST_LOG"\n');p.chmod(0o755)
   if case=='resume_missing':
    p=cmd/'dpkg-query';p.write_text('#!/bin/sh\n[ \"$3\" = python3 ] && exit 1\necho \"install ok installed\"\n');p.chmod(0o755)
+  else:
+   p=cmd/'dpkg-query';p.write_text('#!/bin/sh\necho \"install ok installed\"\n');p.chmod(0o755)
   boot=root/'var/lib/proxy-bootstrap';boot.mkdir(parents=True)
   (root/'proc').mkdir();(root/'proc/cmdline').write_text('console=ttyS0 '+('kho=off' if case.startswith('resume') else ''))
   if case=='failed':(boot/'reboot-requested').touch()
@@ -55,6 +57,12 @@ for case in ('first','resume','resume_missing','failed'):
    for setting in ['Storage=persistent','SystemMaxUse=100M','RuntimeMaxUse=32M',
                    'SystemMaxFileSize=10M','MaxRetentionSec=7day','ForwardToSyslog=no']:
     assert setting in retention,setting
+   bbr_mod=(root/'etc/modules-load.d/99-bbr.conf').read_text()
+   assert 'tcp_bbr' in bbr_mod
+   bbr_sysctl=(root/'etc/sysctl.d/99-bbr.conf').read_text()
+   assert 'net.core.default_qdisc = fq' in bbr_sysctl
+   assert 'net.ipv4.tcp_congestion_control = bbr' in bbr_sysctl
+   assert 'modprobe tcp_bbr' in lines and 'sysctl -p' in lines
    assert (boot/'complete').exists()
   else:
    assert r.returncode!=0 and 'refusing a reboot loop' in r.stderr

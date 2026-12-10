@@ -36,9 +36,9 @@ path while preserving its normal inputs and behavior.
 
 ### Variables and defaults
 
-- `variables.tf` lists every input the configuration expects, including region maps, Lightsail bundle settings, SSH paths, and secrets such as the Namecheap Dynamic DNS password.
-- `defaults.tfvars` provides a starting point; make a copy per deployment (e.g., `expresso.tfvars`) and adjust:
-  - `selected_country` / `selected_zone` choose the AWS region and AZ (`lightsail-proxy/variables.tf:11` and `:25`).
+- `variables.tf` lists every input the configuration expects, including region maps (`singapore`, `japan`, `korea`, `india`, `hongkong`, `oregon`, `california`, `us-west`), region-specific Lightsail `nano_3_*` bundle defaults (`nano_3_0` for SG/JP/KR/US, `nano_3_1` for HK/IN), SSH paths, and secrets such as the Namecheap Dynamic DNS password.
+- Copy an existing workspace file (e.g., `jp-c.tfvars` or `expresso.tfvars`) as a starting point and adjust:
+  - `selected_country` / `selected_zone` choose the AWS region and AZ (`variables.tf`). Valid AZs are validated per region (`singapore`/`hongkong`/`india`: `a,b,c`; `japan`: `a,c,d`; `korea`/`oregon`/`california`/`us-west`: `a,b,c,d`).
   - `instance_customizable_name` becomes part of the instance name.
   - `ssh_public_key_path` / `ssh_private_key_path` point at your key pair.
   - Domain-related settings feed directly into the user data template so the VM can update DNS and configure certificates.
@@ -58,14 +58,14 @@ path while preserving its normal inputs and behavior.
 | Post-deploy services                 | Trojan-Go daemon + Nginx reverse proxy; exposes TCP/UDP 443 and 8990.        | less-vision container stack (Docker Compose) bootstrapped in `/opt/lightsail-proxy/less-vision`.           | Xray Reality/Vision Docker Compose stack under `/opt/lightsail-proxy/less-vision-reality`.                             |
 | Workspace tfvars additions           | Provide a UUID via `proxy_server_uuid`; no extra toggles required.           | Provide the same `proxy_server_uuid` plus a valid `proxy_contact_email` and ensure DNS points at the host. | Provide the shared `proxy_server_uuid` along with `less_vision_reality_short_ids` and the base64 Reality key pair. Dynamic DNS inputs are ignored. |
 
-Each workspace-specific tfvars file only needs to override the variables that differ from `defaults.tfvars`. For example:
+Each workspace-specific tfvars file only needs to override the variables that differ from the defaults in `variables.tf`. For example:
 
 After `terraform apply`, the Trojan-Go variant publishes TLS and proxy endpoints immediately; verify with `sudo systemctl status trojan-go` and expect TCP/UDP 443 plus TCP 8990 to respond externally. The less-vision deployment launches a Docker Compose application that serves the dashboard and proxy service once certificates issue—check `sudo docker compose ps` under `/opt/lightsail-proxy/less-vision` for healthy containers. The less-vision-reality deployment likewise relies on Docker Compose; inspect `/opt/lightsail-proxy/less-vision-reality` for the `credentials.json` file (it stores the Reality values you supplied) and run `sudo docker compose ps` there to confirm the Xray service is running.
 
 ```hcl
 # expresso.tfvars
 selected_country        = "japan"
-selected_zone           = "b"
+selected_zone           = "d"
 instance_customizable_name = "expresso"
 domain_name             = "example.com"
 subdomain_name          = "jp-proxy"
@@ -74,22 +74,22 @@ proxy_server_uuid       = "00000000-0000-0000-0000-000000000000"
 proxy_solution          = "trojan-go"
 
 # expresso.less-vision.tfvars
-selected_country        = "japan"
+selected_country        = "singapore"
 selected_zone           = "b"
 instance_customizable_name = "expresso-lv"
 domain_name             = "example.com"
-subdomain_name          = "jp-lv"
+subdomain_name          = "sg-lv"
 namecheap_ddns_password = "<generated-token>"
 proxy_server_uuid       = "11111111-1111-1111-1111-111111111111"
 proxy_solution          = "less-vision"
 proxy_contact_email     = "admin@example.com"
 
 # expresso.less-vision-reality.tfvars
-selected_country        = "japan"
+selected_country        = "hongkong"
 selected_zone           = "b"
 instance_customizable_name = "expresso-lvr"
 domain_name             = "example.com"
-subdomain_name          = "jp-reality"
+subdomain_name          = "hk-reality"
 namecheap_ddns_password = "" # Optional when proxy_solution = "less-vision-reality"
 proxy_server_uuid       = "22222222-2222-2222-2222-222222222222"
 proxy_solution          = "less-vision-reality"
@@ -162,7 +162,7 @@ Example session:
 
 ## Typical Workflow ☕
 
-1. **Copy defaults**: `cp defaults.tfvars expresso.tfvars` and tailor to your region, domain, passwords, and SSH paths.
+1. **Create workspace tfvars**: Copy an existing `.tfvars` file (e.g., `cp jp-c.tfvars expresso.tfvars`) and tailor to your region, zone, domain, passwords, and SSH paths.
 2. **Initialize & plan**: `./tf_action.sh plan expresso`
 3. **Deploy**: `./tf_action.sh deploy expresso apply` (or `deploy-auto` when running unattended).
 4. **Connect**: Grab the `ssh-connect` command from Terraform outputs and log in.
@@ -176,9 +176,10 @@ Example session:
 
 ## Resilience & Resource Optimization 🛡️
 
-By default, this repository deploys AWS Lightsail `nano` instances, which are resource-constrained (512MB RAM). To prevent system freezes and Out-of-Memory (OOM) failures during intensive operations (like automatic package upgrades or multiple Docker services):
+By default, this repository deploys active region-specific AWS Lightsail 2-vCPU `nano_3_*` instances (`nano_3_0` in Singapore/Japan/Korea/Oregon, `nano_3_1` in Hong Kong/India; 20 GB SSD, 512 MB RAM). To prevent system freezes and Out-of-Memory (OOM) failures during intensive operations (like automatic package upgrades or multiple Docker services):
 
 - **2GB Swap Space**: The setup automatically configures a 2GB persistent swap file on the SSD root partition.
+- **TCP BBR (`fq` + `tcp_bbr`)**: Cloud-init persists `tcp_bbr` module loading (`/etc/modules-load.d/99-bbr.conf`) and `net.core.default_qdisc = fq` / `net.ipv4.tcp_congestion_control = bbr` (`/etc/sysctl.d/99-bbr.conf`, overriding Ubuntu's `fq_codel` default).
 - **Replacement-based maintenance**: Background APT maintenance and routine reboots are disabled. Bounded logs, active `kho=off`, and one provisioning reboot support small hosts. Update by validating a replacement VM.
 
 For more details on the boot stages and how these protection mechanisms work, see the [Architecture and Resilience Guide](file:///Users/jeonkwan/github/myProxyProject/lightsail-proxy/docs/architecture-and-resilience.md).

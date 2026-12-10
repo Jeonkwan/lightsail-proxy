@@ -71,10 +71,12 @@ on:
           - japan
           - korea
           - india
+          - hongkong
           - oregon
           - california
+          - us-west
       selected_zone:
-        description: "Override zone (optional). Compatibility: a, b, c, d (all 4 zones supported in Oregon; for Asia: a & c all, b except japan, d japan & korea)"
+        description: "Override zone (optional). Valid AZs: singapore/hongkong/india = a,b,c; japan = a,c,d; korea/oregon/california/us-west = a,b,c,d"
         required: false
         type: choice
         options:

@@ -1,9 +1,28 @@
 locals {
-  instance_name                  = "${var.instance_name_prefix}-${var.selected_country}-${var.zones[var.selected_zone]}-${var.instance_customizable_name}"
-  proxy_solution_requires_ddns   = contains(["trojan-go", "less-vision"], var.proxy_solution) || (var.namecheap_ddns_password != "" && var.namecheap_ddns_password != "youShouldPassItOnTheFly")
-  # Use nano_3_0 for newly supported US West regions (required by current AWS Lightsail bundles with IPv4),
-  # while preserving user overrides or nano_2_0 for legacy regions to avoid forced replacement.
-  bundle_id                      = var.machine_config["instance_type"] != "nano_2_0" ? var.machine_config["instance_type"] : (contains(["oregon", "california", "us-west"], var.selected_country) ? "nano_3_0" : var.machine_config["instance_type"])
+  region                       = var.regions[var.selected_country]
+  instance_name                = "${var.instance_name_prefix}-${var.selected_country}-${var.zones[var.selected_zone]}-${var.instance_customizable_name}"
+  proxy_solution_requires_ddns = contains(["trojan-go", "less-vision"], var.proxy_solution) || (var.namecheap_ddns_password != "" && var.namecheap_ddns_password != "youShouldPassItOnTheFly")
+
+  region_valid_zones = {
+    "ap-southeast-1" = ["a", "b", "c"]
+    "ap-northeast-1" = ["a", "c", "d"]
+    "ap-northeast-2" = ["a", "b", "c", "d"]
+    "ap-east-1"      = ["a", "b", "c"]
+    "ap-south-1"     = ["a", "b", "c"]
+    "us-west-2"      = ["a", "b", "c", "d"]
+  }
+
+  region_default_bundles = {
+    "ap-southeast-1" = "nano_3_0"
+    "ap-northeast-1" = "nano_3_0"
+    "ap-northeast-2" = "nano_3_0"
+    "us-west-2"      = "nano_3_0"
+    "ap-east-1"      = "nano_3_1"
+    "ap-south-1"     = "nano_3_1"
+  }
+
+  requested_bundle_id = lookup(var.machine_config, "instance_type", "auto")
+  bundle_id           = contains(["auto", "", "nano_2_0", "nano_2_1"], local.requested_bundle_id) ? local.region_default_bundles[local.region] : local.requested_bundle_id
 }
 
 resource "aws_lightsail_static_ip_attachment" "lightsail_instance_ip_attachment" {
@@ -75,6 +94,14 @@ resource "aws_lightsail_instance" "lightsail_instance" {
   )
 
   lifecycle {
+    precondition {
+      condition     = contains(local.region_valid_zones[local.region], var.selected_zone)
+      error_message = "Zone '${var.selected_zone}' is not valid for region '${local.region}' (${var.selected_country}). Valid zones: ${join(", ", local.region_valid_zones[local.region])}."
+    }
+    precondition {
+      condition     = !startswith(local.bundle_id, "nano_ipv6_")
+      error_message = "IPv6-only bundle '${local.bundle_id}' has no IPv4 address and is incompatible with aws_lightsail_static_ip."
+    }
     precondition {
       condition     = var.proxy_solution != "less-vision" || length(trimspace(var.proxy_contact_email)) > 0
       error_message = "proxy_contact_email must be provided when proxy_solution is set to less-vision."

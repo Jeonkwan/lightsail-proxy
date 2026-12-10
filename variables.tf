@@ -20,6 +20,7 @@ variable "regions" {
     japan      = "ap-northeast-1"
     korea      = "ap-northeast-2"
     india      = "ap-south-1"
+    hongkong   = "ap-east-1"
     oregon     = "us-west-2"
     california = "us-west-2" # Lightsail only offers us-west-2 (Oregon) for US West; California is EC2 only (Oregon is 0% sales tax)
     us-west    = "us-west-2"
@@ -29,21 +30,31 @@ variable "regions" {
 variable "selected_country" {
   type    = string
   default = "singapore"
+
+  validation {
+    condition     = contains(["singapore", "japan", "korea", "india", "hongkong", "oregon", "california", "us-west"], var.selected_country)
+    error_message = "selected_country must be one of: singapore, japan, korea, india, hongkong, oregon, california, us-west."
+  }
 }
 
 variable "zones" {
   type = map(string)
   default = {
-    a = "a" # support all
-    b = "b" # except japan
-    c = "c" # support all
-    d = "d" # support korea, japan, oregon / us-west
+    a = "a" # singapore, japan, korea, india, hongkong, oregon / us-west
+    b = "b" # singapore, korea, india, hongkong, oregon / us-west (not japan)
+    c = "c" # singapore, japan, korea, india, hongkong, oregon / us-west
+    d = "d" # japan, korea, oregon / us-west (not singapore, india, hongkong)
   }
 }
 
 variable "selected_zone" {
   type    = string
   default = "a"
+
+  validation {
+    condition     = contains(["a", "b", "c", "d"], var.selected_zone)
+    error_message = "selected_zone must be one of: a, b, c, d."
+  }
 }
 
 variable "instance_name_prefix" {
@@ -60,7 +71,9 @@ variable "machine_config" {
   default = {
     os               = "ubuntu_24_04"
     nonroot_username = "ubuntu"
-    instance_type    = "nano_2_0" # india uses nano_2_1 instead
+    # "auto" resolves to the active region-specific IPv4 2-vCPU nano_3_* bundle
+    # (nano_3_0 for SG/JP/KR/US, nano_3_1 for HK/IN).
+    instance_type    = "auto"
   }
 }
 
