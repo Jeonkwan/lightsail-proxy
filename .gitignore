@@ -32,6 +32,8 @@ override.tf.json
 tf_cloud_backend.tf
 .vscode/settings.json
 namecheap_dns_update.log
-
+artifacts/
+scripts/benchmark/.env
+.agents/skills/lightsail-zone-benchmark/scripts/.env
 __pycache__/
 *.pyc
