@@ -158,7 +158,7 @@ variable "less_vision_reality_public_key" {
 variable "less_vision_reality_decoy_domain" {
   type        = string
   description = "Optional decoy domain (Reality SNI) forwarded to the less-vision-reality playbook."
-  default     = "web.wechat.com"
+  default     = "aws.amazon.com"
 }
 
 variable "playbook_branch" {
