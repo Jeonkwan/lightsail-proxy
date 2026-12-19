@@ -45,7 +45,7 @@ path while preserving its normal inputs and behavior.
 - `proxy_solution` selects which automation stack boots on the instance (`basic-vm` for controller-managed Xray, or legacy `trojan-go`, `less-vision`, `less-vision-reality`).
 - `proxy_contact_email` stays optional for Trojan-Go and `less-vision-reality` but is required when `proxy_solution = "less-vision"` so Let’s Encrypt can send certificate notices.
 - Selecting `less-vision-reality` also requires `less_vision_reality_short_ids` (one or more comma-separated Reality short IDs) and the matching base64-encoded Reality key pair (`less_vision_reality_private_key`/`less_vision_reality_public_key`).
-- Optional: `less_vision_reality_decoy_domain` overrides the Reality SNI/decoy domain passed to the playbook. The default is `web.wechat.com`, mirroring the upstream repository.
+- Optional: `less_vision_reality_decoy_domain` overrides the Reality SNI/decoy domain passed to the playbook. The default is `aws.amazon.com`, mirroring the upstream repository.
 
 ### Choosing a proxy solution
 
@@ -54,7 +54,7 @@ path while preserving its normal inputs and behavior.
 | `proxy_solution`                     | Set to `"trojan-go"` (default).                                             | Set to `"less-vision"`.                                                                                    | Set to `"less-vision-reality"`.                                                                                        |
 | Required contact email               | Optional `proxy_contact_email`; certificates are managed via built-in scripts.| Mandatory `proxy_contact_email` for ACME/Let’s Encrypt registration and expiry notices.                     | Optional; Reality handshakes do not require an email address.                                                          |
 | Certificates / Reality keys          | Self-manages via the Trojan-Go automation.                                  | ACME certificates issued on first boot; reruns on each replacement host.                                   | Consumes the Reality short IDs and key pair you provide, then persists them under `/opt/lightsail-proxy/less-vision-reality/credentials.json`. |
-| Decoy / SNI override                 | N/A                                                                          | N/A                                                                                                         | Optional `less_vision_reality_decoy_domain` input defaults to `web.wechat.com` and is forwarded as the Reality SNI. |
+| Decoy / SNI override                 | N/A                                                                          | N/A                                                                                                         | Optional `less_vision_reality_decoy_domain` input defaults to `aws.amazon.com` and is forwarded as the Reality SNI. |
 | Post-deploy services                 | Trojan-Go daemon + Nginx reverse proxy; exposes TCP/UDP 443 and 8990.        | less-vision container stack (Docker Compose) bootstrapped in `/opt/lightsail-proxy/less-vision`.           | Xray Reality/Vision Docker Compose stack under `/opt/lightsail-proxy/less-vision-reality`.                             |
 | Workspace tfvars additions           | Provide a UUID via `proxy_server_uuid`; no extra toggles required.           | Provide the same `proxy_server_uuid` plus a valid `proxy_contact_email` and ensure DNS points at the host. | Provide the shared `proxy_server_uuid` along with `less_vision_reality_short_ids` and the base64 Reality key pair. Dynamic DNS inputs are ignored. |
 
@@ -96,7 +96,7 @@ proxy_solution          = "less-vision-reality"
 less_vision_reality_short_ids = ["01234567", "89abcdef"]
 less_vision_reality_private_key = "BASE64_PRIVATE_KEY"
 less_vision_reality_public_key  = "BASE64_PUBLIC_KEY"
-less_vision_reality_decoy_domain = "web.wechat.com"
+less_vision_reality_decoy_domain = "aws.amazon.com"
 ```
 
 Feel free to create additional files (e.g., `latte.tfvars`) to represent unique environments—just ensure each includes the new `proxy_solution` flag so Terraform can select the correct bootstrap logic.

@@ -29,7 +29,7 @@ Usage: setup.sh --uuid <uuid> --xray-short-ids <id1,id2,...> --xray-private-key 
 Options:
   --repo-url <url>     Git repository URL for less-vision-reality (default: https://github.com/Jeonkwan/less-vision-reality.git)
   --repo-branch <name> Git branch or tag to checkout (default: main)
-  --xray-sni <domain>  Optional decoy SNI/domain forwarded to the playbook (default: web.wechat.com)
+  --xray-sni <domain>  Optional decoy SNI/domain forwarded to the playbook (default: aws.amazon.com)
   --docker-user <user> Local user account that should be granted Docker access (default: ubuntu)
 USAGE
 }
@@ -38,7 +38,7 @@ UUID=""
 XRAY_SHORT_IDS_RAW=""
 XRAY_PRIVATE_KEY=""
 XRAY_PUBLIC_KEY=""
-XRAY_SNI="web.wechat.com"
+XRAY_SNI="aws.amazon.com"
 REPO_URL="https://github.com/Jeonkwan/less-vision-reality.git"
 REPO_BRANCH="main"
 DOCKER_USER="ubuntu"
